@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tiro ao Pato - Rede Neural</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='40' fill='none' stroke='%23d50000' stroke-width='10'/%3E%3C/svg%3E">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #333;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        canvas {
+            display: block;
+            cursor: none;
+        }
+
+        #aiCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+        }
+
+        .ai-status {
+            align-self: flex-start;
+            font-size: clamp(13px, 3vw, 16px);
+            color: #fff;
+            background: rgba(0, 0, 0, 0.45);
+            border-radius: 8px;
+            padding: 6px 10px;
+            margin-bottom: 56px;
+        }
+
+        .ai-status kbd {
+            padding: 0 6px;
+        }
+
+        .botoes {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        button.secundario {
+            background-color: #26c6da;
+        }
+
+        button.secundario:hover {
+            background-color: #80deea;
+        }
+
+        kbd {
+            background: #ffcc00;
+            color: #333;
+            border-radius: 6px;
+            padding: 2px 10px;
+            font-weight: bold;
+        }
+
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px 16px;
+            white-space: nowrap;
+            font-size: clamp(15px, 4vw, 24px);
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.7);
+            font-weight: bold;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+            color: white;
+            text-align: center;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        h1 {
+            font-size: 48px;
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px #ffcc00;
+        }
+
+        p {
+            font-size: 20px;
+            margin-bottom: 30px;
+            max-width: 600px;
+            line-height: 1.5;
+        }
+
+        button {
+            padding: 15px 40px;
+            font-size: 24px;
+            background-color: #ffcc00;
+            color: #333;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.2s, background-color 0.2s;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            background-color: #ffe066;
+        }
+
+        .stats {
+            font-size: 18px;
+            margin-top: 10px;
+            color: #ddd;
+        }
+        button.link {
+            background: none;
+            border: none;
+            box-shadow: none;
+            color: #bbb;
+            font-size: 14px;
+            text-decoration: underline;
+            margin-top: 14px;
+            padding: 4px;
+            cursor: pointer;
+            font-weight: normal;
+        }
+
+        button.link:hover {
+            background: none;
+            color: #fff;
+            transform: none;
+        }
+
+        /* Modo automático: a IA começa uma partida nova sozinha */
+        button.auto-btn {
+            margin-top: 18px;
+            padding: 8px 22px;
+            font-size: 16px;
+            background-color: #555;
+            color: #fff;
+        }
+        button.auto-btn:hover { background-color: #777; }
+        button.auto-btn.ligado { background-color: #00c853; color: #0b0b0b; }
+        button.auto-btn.ligado:hover { background-color: #5efc82; }
+        .auto-info { min-height: 1.4em; }
+
+        /* Painel de treino: HTML por cima do jogo, fora do print que vai para o YOLO */
+        .train-panel {
+            --surface-1: #191919;
+            --text-primary: #efefef;
+            --text-secondary: #9c9c9c;
+            --series-1: #338ced;
+            --series-track: #1d3f66;
+            --grid: #303030;
+            --axis: #474747;
+            --delta-up: #53c556;
+            --delta-down: #eb6263;
+            color-scheme: dark;
+            position: absolute;
+            top: 72px;
+            right: 16px;
+            z-index: 10;
+            width: 320px;
+            max-height: calc(100% - 150px);
+            overflow-y: auto;
+            box-sizing: border-box;
+            padding: 12px 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            background: rgba(25, 25, 25, 0.88);
+            color: var(--text-primary);
+            font-size: 13px;
+            line-height: 1.35;
+            cursor: default;
+            pointer-events: auto;
+        }
+        .train-panel header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 8px;
+            font-size: 15px;
+        }
+        .train-panel kbd { padding: 0 6px; font-size: 12px; }
+        .tp-sub { color: var(--text-secondary); font-size: 12px; }
+        .tp-label { color: var(--text-secondary); font-size: 12px; }
+        .tp-phase-name { font-weight: 600; }
+        .tp-meter {
+            height: 8px;
+            border-radius: 4px;
+            background: var(--series-track);
+            margin: 6px 0 4px;
+            overflow: hidden;
+        }
+        .tp-meter > div { height: 100%; border-radius: 4px; background: var(--series-1); width: 0; }
+        .tp-now { margin: 8px 0 10px; }
+        .tp-tiles {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .tp-tile {
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 8px;
+            padding: 8px;
+        }
+        .tp-value { font-size: 24px; font-weight: 600; margin: 2px 0; }
+        .tp-delta-up { color: var(--delta-up); }
+        .tp-delta-down { color: var(--delta-down); }
+        .tp-chart { margin-bottom: 10px; position: relative; }
+        .tp-chart canvas { display: block; width: 100%; height: 64px; cursor: crosshair; }
+        .tp-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 8px; }
+        .tp-table th { color: var(--text-secondary); font-weight: normal; text-align: right; padding: 2px 4px; }
+        .tp-table td { text-align: right; padding: 2px 4px; font-variant-numeric: tabular-nums; border-top: 1px solid var(--grid); }
+        .tp-table th:first-child, .tp-table td:first-child { text-align: left; }
+        .tp-tip {
+            position: absolute;
+            pointer-events: none;
+            background: #0b0b0b;
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            border-radius: 6px;
+            padding: 4px 8px;
+            font-size: 12px;
+            white-space: nowrap;
+            transform: translate(-50%, -100%);
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    <!-- Camada da IA: caixas do que o modelo viu (fica fora do print enviado ao modelo) -->
+    <canvas id="aiCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="ui-layer hidden">
+        <div class="hud">
+            <div id="scoreDisplay">Pontos: 0</div>
+            <div id="ammoDisplay">Tiros: 3</div>
+            <div id="livesDisplay">Vidas: 3</div>
+            <div id="levelDisplay">Nível: 1</div>
+        </div>
+        <div id="aiDisplay" class="ai-status">IA desligada · tecla <kbd>I</kbd> liga</div>
+    </div>
+
+    <!-- Tela Inicial -->
+    <div id="startScreen" class="screen">
+        <h1>Tiro ao Pato</h1>
+        <p class="stats">versão com rede neural</p>
+        <p>Mire com o mouse e aperte <kbd>Espaço</kbd> para atirar.<br>
+        A cada rodada saem 2 patos (3 a partir do nível 3) e você tem 1 tiro a mais que o número de patos.<br>
+        Cada pato que foge custa 1 vida. A cada 5 patos abatidos, o nível sobe: patos mais rápidos e mais imprevisíveis.<br>
+        <small>A tecla <kbd>I</kbd> liga e desliga a IA (YOLO no TensorFlow.js) durante o jogo, a <kbd>T</kbd> mostra o painel de treino e a <kbd>A</kbd> liga o modo automático.</small><br>
+        <small id="learnInfo"></small></p>
+        <div class="botoes">
+            <button id="startBtn">JOGAR</button>
+            <button id="aiBtn" class="secundario">DEIXAR A IA JOGAR</button>
+        </div>
+        <button class="auto-btn">MODO AUTOMÁTICO: DESLIGADO</button>
+        <div class="auto-info stats"></div>
+        <button class="link reset-learn">zerar o aprendizado (a rede volta a não saber nada)</button>
+    </div>
+
+    <!-- Tela de Fim de Jogo -->
+    <div id="gameOverScreen" class="screen hidden">
+        <h1>Fim de Jogo</h1>
+        <p id="finalScore">Pontuação Final: 0</p>
+        <button id="restartBtn">JOGAR DE NOVO</button>
+        <button class="auto-btn">MODO AUTOMÁTICO: DESLIGADO</button>
+        <div class="auto-info stats"></div>
+        <button class="link reset-learn">zerar o aprendizado (a rede volta a não saber nada)</button>
+    </div>
+
+    <!-- Painel de treino da rede neural (tecla T mostra e esconde) -->
+    <aside id="trainPanel" class="train-panel" aria-label="Painel de treino da rede neural">
+        <header><strong>Treino da rede</strong><span class="tp-sub"><kbd>T</kbd> esconde</span></header>
+        <div id="tpPhase" class="tp-phase-name">-</div>
+        <div class="tp-meter" role="progressbar" aria-label="Progresso até a próxima fase"><div id="tpPhaseBar"></div></div>
+        <div id="tpPhaseNext" class="tp-sub"></div>
+        <div id="tpNow" class="tp-sub tp-now"></div>
+        <div class="tp-tiles">
+            <div class="tp-tile"><div class="tp-label">Pontaria acumulada</div><div id="tpAcc" class="tp-value">-</div><div id="tpAccSub" class="tp-sub"></div></div>
+            <div class="tp-tile"><div class="tp-label">Últimos 50 tiros</div><div id="tpRoll" class="tp-value">-</div><div id="tpRollSub" class="tp-sub"></div></div>
+            <div class="tp-tile"><div class="tp-label">Nesta partida</div><div id="tpGame" class="tp-value">-</div><div id="tpGameSub" class="tp-sub"></div></div>
+            <div class="tp-tile"><div class="tp-label">Acurácia da rede</div><div id="tpNet" class="tp-value">-</div><div id="tpNetSub" class="tp-sub"></div></div>
+        </div>
+        <div class="tp-chart">
+            <div class="tp-label">Pontaria ao longo dos tiros (média dos últimos 20)</div>
+            <canvas id="tpAccChart" role="img"></canvas>
+        </div>
+        <div class="tp-chart">
+            <div class="tp-label">Erro do treino a cada passo (menor é melhor)</div>
+            <canvas id="tpLossChart" role="img"></canvas>
+        </div>
+        <table class="tp-table">
+            <thead><tr><th>Partida</th><th>Nível</th><th>Abatidos</th><th>Tiros</th><th>Pontaria</th></tr></thead>
+            <tbody id="tpHistory"></tbody>
+        </table>
+        <div id="tpCounts" class="tp-sub"></div>
+        <div id="tpTip" class="tp-tip hidden"></div>
+    </aside>
+</div>
+
+<!-- TensorFlow.js também na página: a rede neural de decisão roda e treina aqui (o YOLO fica no worker) -->
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script>
+    // Configuração do Canvas
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // Elementos da UI
+    const startScreen = document.getElementById('startScreen');
+    const gameOverScreen = document.getElementById('gameOverScreen');
+    const hud = document.getElementById('hud');
+    const scoreDisplay = document.getElementById('scoreDisplay');
+    const ammoDisplay = document.getElementById('ammoDisplay');
+    const levelDisplay = document.getElementById('levelDisplay');
+    const livesDisplay = document.getElementById('livesDisplay');
+    const finalScoreDisplay = document.getElementById('finalScore');
+    const startBtn = document.getElementById('startBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const aiBtn = document.getElementById('aiBtn');
+    const aiDisplay = document.getElementById('aiDisplay');
+    const aiCanvas = document.getElementById('aiCanvas');
+    const aiCtx = aiCanvas.getContext('2d');
+
+    // Estado do Jogo
+    let gameState = 'MENU'; // MENU, PLAYING, GAMEOVER
+    let width, height;
+    let score = 0;
+    let ammo = 3;
+    let level = 1;
+    let ducks = [];
+    let particles = [];
+    let clouds = [];
+    let lastTime = 0;
+    let mouseX = 0;
+    let mouseY = 0;
+    let lives = 3;
+    let kills = 0;
+    let nextWaveTimer = 0; // ms até a próxima rodada
+    let flash = 0; // brilho do disparo (1 -> 0)
+    let shots = []; // marcas de tiro: {x, y, life}
+    const GRASS = 50;
+
+    // Ajuste de tamanho
+    function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width;
+        canvas.height = height;
+        aiCanvas.width = width;
+        aiCanvas.height = height;
+        initClouds();
+    }
+    window.addEventListener('resize', resize);
+
+    // Dificuldade: a partir do nível 3 saem 3 patos por rodada (sempre 1 tiro a mais que patos),
+    // e eles mudam de direção com mais frequência a cada nível
+    function ducksPerWave() { return level >= 3 ? 3 : 2; }
+    function turnDelay() {
+        const base = Math.max(300, 800 - level * 70);
+        return base + Math.random() * Math.max(500, 1200 - level * 100);
+    }
+
+    // Classes
+    class Duck {
+        constructor() {
+            this.radius = 30; // área de acerto
+            // Sai da grama, numa posição aleatória
+            this.x = width * (0.15 + Math.random() * 0.7);
+            this.y = height - GRASS;
+            // Velocidade cresce com o nível
+            const speed = 2.4 + level * 0.8;
+            const ang = (-Math.PI / 2) + (Math.random() - 0.5) * 1.6; // para cima, inclinado
+            this.vx = Math.cos(ang) * speed;
+            this.vy = Math.sin(ang) * speed;
+            if (Math.abs(this.vx) < 1) this.vx = this.vx < 0 ? -1.2 : 1.2;
+            this.state = 'flying'; // flying, escaping, shot, falling, gone
+            this.flyTime = Math.max(2500, 5000 + Math.random() * 2000 - level * 350); // ms antes de fugir
+            this.turnTimer = turnDelay();
+            this.age = 0;
+            this.wobble = Math.random() * Math.PI * 2;
+            this.wingFrame = 0;
+            this.stateTimer = 0;
+            this.spin = 0;
+        }
+
+        get alive() {
+            return this.state === 'flying' || this.state === 'escaping';
+        }
+
+        escape() {
+            if (!this.alive) return;
+            this.state = 'escaping';
+            this.vy = -Math.abs(this.vy) - 3;
+        }
+
+        // k = fator de tempo (1 = um quadro a 60 fps)
+        update(dt, k) {
+            this.wingFrame += 0.35 * k;
+            if (this.state === 'flying') {
+                this.age += dt;
+                this.turnTimer -= dt;
+                this.wobble += 0.08 * k;
+                this.x += this.vx * k;
+                this.y += (this.vy + Math.sin(this.wobble) * 1.2) * k;
+                // Quica nas bordas e fica acima da grama
+                if (this.x < 30) { this.x = 30; this.vx = Math.abs(this.vx); }
+                if (this.x > width - 30) { this.x = width - 30; this.vx = -Math.abs(this.vx); }
+                if (this.y < 60) { this.y = 60; this.vy = Math.abs(this.vy); }
+                if (this.y > height - GRASS - 60) { this.y = height - GRASS - 60; this.vy = -Math.abs(this.vy); }
+                // Muda de direção de vez em quando
+                if (this.turnTimer <= 0) {
+                    this.turnTimer = turnDelay();
+                    const s = Math.hypot(this.vx, this.vy);
+                    const ang = Math.atan2(this.vy, this.vx) + (Math.random() - 0.5) * 1.8;
+                    this.vx = Math.cos(ang) * s;
+                    this.vy = Math.sin(ang) * s;
+                    if (Math.abs(this.vx) < 1) this.vx = this.vx < 0 ? -1.2 : 1.2;
+                }
+                if (this.age > this.flyTime) this.escape();
+            } else if (this.state === 'escaping') {
+                this.x += this.vx * k;
+                this.y += this.vy * k;
+                if (this.y < -60 || this.x < -60 || this.x > width + 60) {
+                    this.state = 'gone';
+                    duckEscaped();
+                }
+            } else if (this.state === 'shot') {
+                // Para no ar por um instante antes de cair
+                this.stateTimer += dt;
+                if (this.stateTimer > 350) this.state = 'falling';
+            } else if (this.state === 'falling') {
+                this.y += 7 * k;
+                this.spin += 0.25 * k;
+                if (this.y > height - GRASS + 10) this.state = 'gone';
+            }
+            return this.state !== 'gone';
+        }
+
+        draw() {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+
+            if (this.state === 'falling') {
+                ctx.rotate(this.spin);
+            } else if (this.state === 'shot') {
+                ctx.rotate(0.3);
+            } else if (this.vx < 0) {
+                ctx.scale(-1, 1); // olha para o lado em que voa
+            }
+
+            // Desenhar Pato (Formas simples)
+            // Corpo
+            ctx.fillStyle = '#8B4513'; // Marrom
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 25, 15, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Cabeça
+            ctx.fillStyle = '#D2691E'; // Laranja
+            ctx.beginPath();
+            ctx.arc(20, -5, 10, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Bico
+            ctx.fillStyle = '#FFD700'; // Amarelo
+            ctx.beginPath();
+            ctx.moveTo(28, -8);
+            ctx.lineTo(38, -5);
+            ctx.lineTo(28, -2);
+            ctx.fill();
+
+            // Olho
+            ctx.fillStyle = 'white';
+            ctx.beginPath();
+            ctx.arc(24, -8, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'black';
+            ctx.beginPath();
+            ctx.arc(25, -8, 1, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Asa batendo (encolhe e sobe/desce); parada quando atingido
+            ctx.fillStyle = '#A0522D';
+            const flap = this.alive ? Math.sin(this.wingFrame) : 0;
+            ctx.beginPath();
+            ctx.ellipse(-6, -4 - flap * 10, 14, 5 + Math.abs(flap) * 4, -0.4 - flap * 0.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Olho em X quando atingido
+            if (!this.alive) {
+                ctx.strokeStyle = 'black';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(22, -11); ctx.lineTo(28, -5);
+                ctx.moveTo(28, -11); ctx.lineTo(22, -5);
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        hit() {
+            if (!this.alive) return false;
+            this.state = 'shot';
+            this.stateTimer = 0;
+            createExplosion(this.x, this.y);
+            kills++;
+            score += 100 * level;
+            checkLevelUp();
+            updateHUD();
+            return true;
+        }
+    }
+
+    class Particle {
+        constructor(x, y) {
+            this.x = x;
+            this.y = y;
+            const angle = Math.random() * Math.PI * 2;
+            const speed = Math.random() * 3 + 1;
+            this.vx = Math.cos(angle) * speed;
+            this.vy = Math.sin(angle) * speed;
+            this.life = 1.0;
+            this.decay = Math.random() * 0.03 + 0.02;
+            this.color = `hsl(${Math.random() * 60 + 10}, 100%, 50%)`; // Laranja/Amarelo
+        }
+
+        update() {
+            this.x += this.vx;
+            this.y += this.vy;
+            this.life -= this.decay;
+            return this.life > 0;
+        }
+
+        draw() {
+            ctx.globalAlpha = this.life;
+            ctx.fillStyle = this.color;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1.0;
+        }
+    }
+
+    class Cloud {
+        constructor() {
+            this.x = Math.random() * width;
+            this.y = Math.random() * height;
+            this.size = Math.random() * 0.5 + 0.5;
+            this.speed = Math.random() * 0.5 + 0.2;
+        }
+
+        update() {
+            this.x -= this.speed;
+            if (this.x < -100) {
+                this.x = width + 100;
+                this.y = Math.random() * height;
+            }
+        }
+
+        draw() {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, 40 * this.size, 0, Math.PI * 2);
+            ctx.arc(this.x + 30 * this.size, this.y - 10 * this.size, 35 * this.size, 0, Math.PI * 2);
+            ctx.arc(this.x + 60 * this.size, this.y, 40 * this.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    // Funções Auxiliares
+    function initClouds() {
+        clouds = [];
+        for(let i=0; i<10; i++) {
+            clouds.push(new Cloud());
+        }
+    }
+
+    function createExplosion(x, y) {
+        for (let i = 0; i < 15; i++) {
+            particles.push(new Particle(x, y));
+        }
+    }
+
+    function updateHUD() {
+        scoreDisplay.innerText = `Pontos: ${score}`;
+        ammoDisplay.innerText = `Tiros: ${ammo}`;
+        ammoDisplay.style.color = ammo === 0 ? '#ff5252' : 'white';
+        livesDisplay.innerText = `Vidas: ${lives}`;
+        levelDisplay.innerText = `Nível: ${level}`;
+    }
+
+    function checkLevelUp() {
+        // Sobe um nível a cada 5 patos abatidos
+        level = Math.floor(kills / 5) + 1;
+    }
+
+    function startWave() {
+        const n = ducksPerWave();
+        ammo = n + 1;
+        for (let i = 0; i < n; i++) ducks.push(new Duck());
+        updateHUD();
+    }
+
+    function duckEscaped() {
+        lives--;
+        updateHUD();
+    }
+
+    function startGame() {
+        score = 0;
+        level = 1;
+        lives = 3;
+        kills = 0;
+        ducks = [];
+        particles = [];
+        shots = [];
+        flash = 0;
+        nextWaveTimer = 600;
+
+        clearAutoTimer();
+        startBtn.blur();
+        restartBtn.blur();
+        aiBtn.blur();
+        ai.stats = { frames: 0, ms: 0, detections: 0, shots: 0, hits: 0, skipped: 0 };
+        ai.boxes = [];
+        ai.recentShots = [];
+        ai.recentHits = [];
+        ai.held = [];
+        ai.lastLives = 3;
+        ai.tracks = [];
+        ai.aims = [];
+        updateAIStatus();
+        startScreen.classList.add('hidden');
+        gameOverScreen.classList.add('hidden');
+        hud.classList.remove('hidden');
+
+        gameState = 'PLAYING';
+        resize();
+        ammo = ducksPerWave() + 1;
+        updateHUD();
+        lastTime = performance.now();
+        requestAnimationFrame(gameLoop);
+    }
+
+    function endGame() {
+        gameState = 'GAMEOVER';
+        hud.classList.add('hidden');
+        gameOverScreen.classList.remove('hidden');
+        finalScoreDisplay.innerText = `Pontuação Final: ${score} · Patos abatidos: ${kills}` +
+            (ai.on && ai.stats.shots ? ` · IA: ${ai.stats.hits} acertos em ${ai.stats.shots} tiros` : '');
+        ai.boxes = [];
+        drawAIBoxes();
+        if (ai.on && ai.brain && ai.stats.shots) {
+            const br = ai.brain;
+            br.games++;
+            br.history.push({ game: br.games, level, kills, shots: ai.stats.shots, hits: ai.stats.hits });
+            if (br.history.length > HISTORY_MAX) br.history.shift();
+            saveBrain();
+        }
+        updateLearnInfo();
+        schedulePanel();
+        scheduleAutoStart(); // modo automático: próxima partida em alguns segundos
+    }
+
+    function shoot() {
+        if (gameState !== 'PLAYING' || ammo <= 0) return;
+        ammo--;
+        flash = 1;
+        shots.push({ x: mouseX, y: mouseY, life: 1 });
+
+        // Acerta o pato vivo mais próximo da mira, dentro da área de acerto
+        let alvo = null;
+        let melhor = Infinity;
+        for (const duck of ducks) {
+            if (!duck.alive) continue;
+            const dist = Math.hypot(mouseX - duck.x, mouseY - duck.y);
+            if (dist < duck.radius && dist < melhor) { alvo = duck; melhor = dist; }
+        }
+        if (alvo) alvo.hit();
+
+        // Sem tiros: os patos que sobraram fogem
+        if (ammo === 0) ducks.forEach(d => d.escape());
+        updateHUD();
+    }
+
+    // Controles: mouse mira, Espaço atira
+    window.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        mouseX = e.clientX - rect.left;
+        mouseY = e.clientY - rect.top;
+    });
+
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'KeyT' && !e.repeat) {
+            setPanel(trainPanel.classList.contains('hidden'));
+            return;
+        }
+        if (e.code === 'KeyA' && !e.repeat) {
+            setAuto(!auto.on);
+            return;
+        }
+        if (e.code === 'KeyI' && gameState === 'PLAYING' && !e.repeat) {
+            setAI(!ai.on);
+            // Desligou a IA no meio da partida: você assume, então o automático também desliga
+            if (!ai.on && auto.on) setAuto(false);
+            return;
+        }
+        if (e.code !== 'Space') return;
+        if (gameState !== 'PLAYING') return; // nas telas, o Espaço aperta o botão
+        e.preventDefault();
+        if (!e.repeat) shoot();
+    });
+
+    // ===================== IA (módulo 04: "Como vencer qualquer jogo") =====================
+    // A página só tira o print do canvas e atira; o modelo roda no worker (outra thread).
+    // O YOLO (visão) vem pronto e não muda. O que a IA aprende jogando é a DECISÃO de atirar:
+    // uma rede neural no TensorFlow.js que, a cada tiro, recebe o resultado (acertou ou errou)
+    // e treina. Começa do zero; o que aprende fica salvo no navegador (localStorage).
+    const AI_INTERVAL = 120;   // ms mínimo entre prints enviados ao modelo
+    const AI_MEMORY = 600;     // ms: não atira de novo perto de um tiro recente
+    const AI_MIN_GAP = 40;     // px: raio dessa "memória" de tiros
+    const AI_MATCH = 160;      // px: distância máxima entre a previsão do rastro e a detecção nova
+    const AI_MIN_SPEED = 60;   // px/s: mais devagar é cenário (nuvem anda até ~42, sol fica parado)
+    const AI_HISTORY = 4;      // pontos guardados por rastro para estimar a velocidade
+    const AI_MAX_JUMP = 900;   // px/s: salto maior que isso entre prints não é o mesmo pato
+    const LEARN_KEY = 'tiro-ao-pato-neural.ia.rede.v1';
+    const SHOOT_THRESHOLD = 0.5;
+    const FEATURES = ['|vx|', 'vy', 'velocidade', 'rastro', 'confiança', 'perto do abatido', 'altura/largura', 'curva'];
+
+    const ai = {
+        on: false,
+        worker: null,
+        status: 'desligada', // desligada, carregando, pronta, erro
+        busy: false,
+        lastSent: 0,
+        frame: 0,
+        boxes: [],        // caixas do último print, para desenhar
+        recentShots: [],  // {x, y, t}
+        recentHits: [],   // onde a IA acertou: {x, y, t} (o pato abatido cai dali)
+        sentAt: 0,        // quando o print atual foi tirado
+        tracks: [],       // rastros: {id, hist: [{t, x, y}], miss}
+        held: [],         // tiros que a IA segurou: {f, t} (se um pato fugir logo depois, ela erra por omissão)
+        lastLives: 3,
+        nextTrack: 1,
+        aims: [],         // pontos previstos (para desenhar)
+        stats: { frames: 0, ms: 0, detections: 0, shots: 0, hits: 0, skipped: 0 },
+        top: null,
+        error: '',
+        brain: null,      // {model, memory: [{f, y}], shots, hits, games, training, loss}
+    };
+
+    // ---------- Aprendizado (rede neural no TensorFlow.js, treinada durante o jogo) ----------
+    // Rede pequena: 8 atributos -> 16 neurônios (ReLU) -> 8 neurônios (ReLU) -> 1 saída (sigmoide).
+    // A saída é a chance de o tiro acertar. Cada tiro vira um exemplo numa memória de experiências;
+    // depois do tiro a rede treina um pouco com um lote dessa memória (os mais novos + sorteados).
+    const NET_LAYERS = [16, 8];
+    const NET_LR = 0.01;
+    const MEMORY_MAX = 2000;     // exemplos guardados em memória
+    const MEMORY_SAVE = 800;     // exemplos que vão junto para o localStorage
+    const BATCH_RECENT = 16;
+    const BATCH_SIZE = 64;
+    const OMISSION_LABEL = 0.8;  // "devia ter atirado": rótulo suave, não dá para ter certeza
+    const BRAIN_ERROR = 'não consegui iniciar a rede neural (precisa de internet para baixar o TensorFlow.js)';
+    const LOG_MAX = 800;         // tiros guardados para a curva de pontaria do painel
+    const LOSS_MAX = 300;        // passos de treino guardados para a curva de erro
+    const HISTORY_MAX = 20;      // partidas guardadas no histórico do painel
+    const FALLING_NEAR = 0.3;  // "perto do abatido" acima disso: provavelmente pato abatido caindo
+
+    function buildModel() {
+        const model = tf.sequential();
+        NET_LAYERS.forEach((units, i) => {
+            model.add(tf.layers.dense({
+                units,
+                activation: 'relu',
+                ...(i === 0 ? { inputShape: [FEATURES.length] } : {}),
+            }));
+        });
+        // Viés inicial 2 na saída: começa disposta a atirar em tudo (chance ~88%) e aprende o que dá errado
+        model.add(tf.layers.dense({
+            units: 1,
+            activation: 'sigmoid',
+            biasInitializer: tf.initializers.constant({ value: 2 }),
+        }));
+        model.compile({ optimizer: tf.train.adam(NET_LR), loss: 'binaryCrossentropy' });
+        return model;
+    }
+
+    // model.dispose() não libera um otimizador criado fora do modelo (o Adam guarda tensores próprios)
+    function disposeModel(model) {
+        const opt = model.optimizer;
+        model.dispose();
+        if (opt) opt.dispose();
+    }
+
+    function serializeBrain(br) {
+        return {
+            arquitetura: [FEATURES.length, ...NET_LAYERS, 1],
+            weights: br.model.getWeights().map(t => ({ shape: t.shape, data: Array.from(t.dataSync()) })),
+            memory: br.memory.slice(-MEMORY_SAVE),
+            shots: br.shots, hits: br.hits, games: br.games,
+            // Painel de treino
+            log: br.log.slice(-LOG_MAX),
+            lossHist: br.lossHist.slice(-LOSS_MAX),
+            history: br.history.slice(-HISTORY_MAX),
+            steps: br.steps, explorations: br.explorations, omissions: br.omissions,
+        };
+    }
+
+    // Monta a rede a partir do que foi salvo; null se o formato não bater com esta versão
+    function restoreBrain(o, origem) {
+        const arq = [FEATURES.length, ...NET_LAYERS, 1];
+        if (!o || !Array.isArray(o.weights) || JSON.stringify(o.arquitetura) !== JSON.stringify(arq)) return null;
+        const model = buildModel();
+        const atuais = model.getWeights();
+        if (o.weights.length !== atuais.length) { disposeModel(model); return null; }
+        const ok = o.weights.every((w, i) => JSON.stringify(w.shape) === JSON.stringify(atuais[i].shape) &&
+            Array.isArray(w.data) && w.data.every(Number.isFinite));
+        if (!ok) { disposeModel(model); return null; }
+        const tensores = o.weights.map(w => tf.tensor(w.data, w.shape));
+        model.setWeights(tensores);
+        tf.dispose(tensores);
+        const lista = (v, ok) => (Array.isArray(v) ? v.filter(ok) : []);
+        return {
+            ...freshStats(),
+            model,
+            memory: lista(o.memory, e => e && Array.isArray(e.f) && e.f.length === FEATURES.length),
+            shots: o.shots | 0, hits: o.hits | 0, games: o.games | 0,
+            // Campos do painel: opcionais, para aceitar o que foi salvo antes de o painel existir
+            log: lista(o.log, e => Array.isArray(e) && Number.isFinite(e[0]) && (e[1] === 0 || e[1] === 1)),
+            lossHist: lista(o.lossHist, Number.isFinite),
+            history: lista(o.history, h => h && Number.isFinite(h.shots)),
+            steps: o.steps | 0, explorations: o.explorations | 0, omissions: o.omissions | 0,
+            origem,
+        };
+    }
+
+    // Números que o painel de treino acompanha
+    function freshStats() {
+        return {
+            log: [],          // um item por tiro: [chance prevista, acertou 0/1, foi exploração 0/1]
+            lossHist: [],     // erro do treino a cada passo
+            history: [],      // resumo de cada partida da IA
+            steps: 0,         // passos de treino (cada fit)
+            explorations: 0,  // tiros dados mesmo com chance abaixo de 50%
+            omissions: 0,     // exemplos de "devia ter atirado"
+            netAcc: null,     // acurácia da rede nos tiros guardados na memória
+            netAccN: 0,
+            lastTrain: 0,
+        };
+    }
+
+    function freshBrain() {
+        return { ...freshStats(), model: buildModel(), memory: [], shots: 0, hits: 0, games: 0, origem: 'zero' };
+    }
+
+    // Acurácia da rede: nos tiros guardados na memória (rótulo 0 ou 1), quantas vezes ela
+    // acertaria a previsão "vai acertar / vai errar" com o limiar de 50%
+    function evalNet(br) {
+        const dados = br.memory.filter(e => e.y === 0 || e.y === 1);
+        if (!dados.length) { br.netAcc = null; br.netAccN = 0; return; }
+        const ps = tf.tidy(() => br.model.predict(tf.tensor2d(dados.map(e => e.f))).dataSync());
+        let certos = 0;
+        dados.forEach((e, i) => { if ((ps[i] >= SHOOT_THRESHOLD ? 1 : 0) === e.y) certos++; });
+        br.netAcc = certos / dados.length;
+        br.netAccN = dados.length;
+    }
+
+    async function loadBrain() {
+        await tf.setBackend('cpu'); // rede minúscula: CPU basta e deixa a GPU para o YOLO no worker
+        await tf.ready();
+        try {
+            const salvo = restoreBrain(JSON.parse(localStorage.getItem(LEARN_KEY) || 'null'), 'navegador');
+            if (salvo) { ai.brain = salvo; evalNet(salvo); schedulePanel(); return; }
+        } catch (_) { /* localStorage indisponível ou corrompido: começa do zero */ }
+        ai.brain = freshBrain(); // sem treino de fábrica: a rede nasce sem saber nada
+        schedulePanel();
+    }
+
+    function saveBrain() {
+        if (!ai.brain) return;
+        try { localStorage.setItem(LEARN_KEY, JSON.stringify(serializeBrain(ai.brain))); } catch (_) { /* modo privado ou cheio */ }
+    }
+
+    async function resetBrain() {
+        try { localStorage.removeItem(LEARN_KEY); } catch (_) { /* nada a apagar */ }
+        const antigo = ai.brain;
+        ai.brain = freshBrain();
+        ai.held = [];
+        // Rede no meio de um treino: quem descarta é o próprio trainStep, quando o fit terminar
+        if (antigo) {
+            if (antigo.training) antigo.discarded = true;
+            else disposeModel(antigo.model);
+        }
+        updateAIStatus();
+        updateLearnInfo();
+        schedulePanel();
+    }
+
+    // Chance de acertar, segundo a rede (síncrono: a rede é pequena)
+    function predictHit(f) {
+        return tf.tidy(() => ai.brain.model.predict(tf.tensor2d([f])).dataSync()[0]);
+    }
+
+    // Guarda o exemplo e pede um passo de treino.
+    // foiTiro = false: tiro que a IA segurou e não devia (entra com o rótulo y, sem contar como tiro)
+    function learn(f, y, foiTiro = true) {
+        const br = ai.brain;
+        br.memory.push({ f, y });
+        if (br.memory.length > MEMORY_MAX) br.memory.shift();
+        if (foiTiro) {
+            br.shots++;
+            if (y) br.hits++;
+        } else {
+            br.omissions++;
+        }
+        trainStep();
+        schedulePanel();
+    }
+
+    // Um treino curto com os exemplos mais novos e outros sorteados da memória (evita esquecer o antigo).
+    // Se chegar exemplo novo enquanto treina, treina de novo ao terminar.
+    async function trainStep() {
+        const br = ai.brain;
+        if (br.training) { br.pending = true; return; }
+        br.training = true;
+        try {
+            do {
+                br.pending = false;
+                const mem = br.memory;
+                const lote = mem.slice(-BATCH_RECENT);
+                while (lote.length < Math.min(BATCH_SIZE, mem.length)) lote.push(mem[(Math.random() * mem.length) | 0]);
+                const xs = tf.tensor2d(lote.map(e => e.f));
+                const ys = tf.tensor2d(lote.map(e => [e.y]));
+                try {
+                    const h = await br.model.fit(xs, ys, { epochs: 2, batchSize: BATCH_SIZE, shuffle: true });
+                    br.loss = h.history.loss[h.history.loss.length - 1];
+                    br.steps++;
+                    br.lastTrain = performance.now();
+                    br.lossHist.push(br.loss);
+                    if (br.lossHist.length > LOSS_MAX) br.lossHist.shift();
+                } finally {
+                    tf.dispose([xs, ys]); // libera o lote mesmo se o treino falhar
+                }
+                schedulePanel();
+            } while (br.pending && !br.discarded);
+            if (!br.discarded) {
+                evalNet(br);
+                saveBrain();
+            }
+        } catch (err) {
+            console.error('Treino da rede:', err);
+        } finally {
+            br.training = false;
+            if (br.discarded) disposeModel(br.model); // foi zerada durante o treino
+            schedulePanel();
+        }
+    }
+
+    // O que a IA "sabe" sobre um pato rastreado, tudo vindo dos prints (nunca do estado do jogo)
+    function featuresOf(tr, vx, vy, curva, det, agora) {
+        let perto = 0;
+        for (const h of ai.recentHits) {
+            const idade = agora - h.t;
+            if (idade > 1500) continue;
+            perto = Math.max(perto, Math.exp(-Math.hypot(det.x - h.x, Math.max(0, h.y - det.y)) / 80));
+        }
+        const [x1, y1, x2, y2] = det.box;
+        return [
+            Math.abs(vx) / 300,
+            vy / 300,
+            Math.hypot(vx, vy) / 400,
+            Math.min(tr.hist.length, AI_HISTORY) / AI_HISTORY,
+            det.score / 100,
+            perto,
+            (y2 - y1) / Math.max(1, x2 - x1),
+            Math.min(curva, 60) / 20,
+        ];
+    }
+
+    // ---------- Worker ----------
+    function ensureWorker() {
+        if (ai.worker) return;
+        ai.status = 'carregando';
+        ai.worker = new Worker('ml/worker.js');
+        ai.worker.onmessage = ({ data }) => onAIMessage(data);
+        ai.worker.onerror = (e) => {
+            ai.status = 'erro';
+            ai.error = 'o worker da IA falhou ao iniciar';
+            console.error('Worker da IA:', e.message);
+            updateAIStatus();
+        };
+        updateAIStatus();
+    }
+
+    function setAI(on) {
+        ai.on = on;
+        if (on) ensureWorker();
+        if (!on) { ai.boxes = []; drawAIBoxes(); }
+        updateAIStatus();
+    }
+
+    function onAIMessage(data) {
+        if (data.type === 'model-loaded') {
+            ai.backend = data.backend;
+            // Sem a rede neural a IA não decide: mostra o erro em vez de "pronta" e ficar parada
+            if (ai.brainFailed) {
+                ai.status = 'erro';
+                ai.error = BRAIN_ERROR;
+            } else {
+                ai.status = 'pronta';
+            }
+        } else if (data.type === 'model-error') {
+            ai.status = 'erro';
+            ai.error = 'não consegui carregar o modelo (precisa de internet para baixar o TensorFlow.js)';
+            console.error('Modelo da IA:', data.message);
+        } else if (data.type === 'prediction') {
+            if (data.frame !== ai.frame || gameState !== 'PLAYING') return; // print antigo ou partida já acabou
+            ai.boxes.push(data);
+            ai.stats.detections++;
+        } else if (data.type === 'done') {
+            ai.busy = false;
+            ai.stats.frames++;
+            ai.stats.ms += data.ms;
+            ai.top = data.top;
+            if (data.frame === ai.frame) aimAndShoot();
+        }
+        drawAIBoxes();
+        updateAIStatus();
+    }
+
+    // Velocidade por mínimos quadrados sobre os últimos pontos do rastro (menos ruído que 2 pontos)
+    function velocityOf(hist) {
+        const n = hist.length;
+        if (n < 2) return null;
+        const t0 = hist[0].t;
+        let st = 0, sx = 0, sy = 0, stt = 0, stx = 0, sty = 0;
+        for (const p of hist) {
+            const t = (p.t - t0) / 1000;
+            st += t; sx += p.x; sy += p.y; stt += t * t; stx += t * p.x; sty += t * p.y;
+        }
+        const den = n * stt - st * st;
+        if (den <= 1e-9) return null;
+        const vx = (n * stx - st * sx) / den;
+        const vy = (n * sty - st * sy) / den;
+        // Quanto os pontos fogem da reta: alto = pato fazendo curva, previsão menos confiável
+        const ax = (sx - vx * st) / n, ay = (sy - vy * st) / n;
+        let r = 0;
+        for (const p of hist) {
+            const t = (p.t - t0) / 1000;
+            r += (p.x - ax - vx * t) ** 2 + (p.y - ay - vy * t) ** 2;
+        }
+        return { vx, vy, curva: Math.sqrt(r / n) };
+    }
+
+    // Onde o pato estará daqui a "lead" segundos, quicando nas laterais como no jogo
+    function predictPosition(x, y, vx, vy, lead) {
+        let px = x + vx * lead;
+        const minX = 30, maxX = width - 30;
+        if (px < minX) px = minX + (minX - px);
+        if (px > maxX) px = maxX - (px - maxX);
+        let py = y + vy * lead;
+        const maxY = height - GRASS - 60;
+        if (py > maxY && vy > 0) py = maxY - (py - maxY);
+        return { x: Math.min(width - 5, Math.max(5, px)), y: Math.min(height - GRASS, Math.max(5, py)) };
+    }
+
+    // Rastreamento: liga cada detecção ao rastro cuja posição prevista está mais perto,
+    // estima a velocidade, pergunta ao modelo aprendido se vale o tiro e atira onde o pato estará.
+    function aimAndShoot() {
+        const agora = performance.now();
+        const t = ai.sentAt;
+        const dets = ai.boxes.slice().sort((a, b) => b.score - a.score);
+        const usados = new Set();
+        ai.aims = [];
+
+        for (const d of dets) {
+            let melhor = null, menor = AI_MATCH;
+            for (const tr of ai.tracks) {
+                if (usados.has(tr)) continue;
+                const last = tr.hist[tr.hist.length - 1];
+                const v = velocityOf(tr.hist);
+                const dt = (t - last.t) / 1000;
+                const ex = v ? last.x + v.vx * dt : last.x;
+                const ey = v ? last.y + v.vy * dt : last.y;
+                const dist = Math.hypot(d.x - ex, d.y - ey);
+                const salto = dt > 0 ? Math.hypot(d.x - last.x, d.y - last.y) / dt : Infinity;
+                if (salto > AI_MAX_JUMP) continue; // rápido demais: é outro pato
+                if (dist < menor) { menor = dist; melhor = tr; }
+            }
+            if (!melhor) {
+                melhor = { id: ai.nextTrack++, hist: [], miss: 0 };
+                ai.tracks.push(melhor);
+            }
+            usados.add(melhor);
+            melhor.miss = 0;
+            melhor.hist.push({ t, x: d.x, y: d.y });
+            if (melhor.hist.length > AI_HISTORY) melhor.hist.shift();
+            melhor.det = d;
+        }
+        // Rastro que sumiu em 2 prints seguidos é descartado
+        for (const tr of ai.tracks) if (!usados.has(tr)) tr.miss++;
+        ai.tracks = ai.tracks.filter(tr => tr.miss < 2);
+
+        for (const tr of ai.tracks) {
+            if (!usados.has(tr)) continue;
+            const v = velocityOf(tr.hist);
+            if (!v) continue; // visto uma vez só: espera o próximo print
+            const velocidade = Math.hypot(v.vx, v.vy);
+            if (velocidade < AI_MIN_SPEED) continue; // parado ou lento demais: nuvem, sol
+            const last = tr.hist[tr.hist.length - 1];
+            const f = featuresOf(tr, v.vx, v.vy, v.curva, tr.det, agora);
+            const p = predictHit(f);
+            const lead = (agora - t) / 1000; // quanto tempo passou desde o print
+            const alvo = predictPosition(last.x, last.y, v.vx, v.vy, lead);
+            ai.aims.push({ x: alvo.x, y: alvo.y, from: last, p });
+            // Explora de vez em quando: sem isso ela nunca descobriria que errou ao não atirar
+            const explorar = p < SHOOT_THRESHOLD && ammo > ducksVisiveis() && Math.random() < 0.08;
+            if (p >= SHOOT_THRESHOLD || explorar) aiShoot(alvo.x, alvo.y, f, p, explorar);
+            else { ai.stats.skipped++; ai.held.push({ id: tr.id, f, t: agora }); }
+        }
+    }
+
+    // Quantos alvos a IA está vendo agora (para decidir se pode gastar um tiro explorando)
+    function ducksVisiveis() {
+        return ai.tracks.filter(tr => tr.miss === 0).length;
+    }
+
+    // Igual ao jogador: move a mira e aperta o gatilho; o resultado vira aprendizado
+    function aiShoot(x, y, f, p = null, explorar = false) {
+        if (!ai.on || gameState !== 'PLAYING' || ammo <= 0) return;
+        const agora = performance.now();
+        ai.recentShots = ai.recentShots.filter(s => agora - s.t < AI_MEMORY);
+        if (ai.recentShots.some(s => Math.hypot(s.x - x, s.y - y) < AI_MIN_GAP)) return;
+        ai.recentShots.push({ x, y, t: agora });
+        mouseX = x;
+        mouseY = y;
+        const antes = kills;
+        shoot();
+        const acertou = kills > antes;
+        ai.stats.shots++;
+        if (acertou) {
+            ai.stats.hits++;
+            ai.recentHits = ai.recentHits.filter(h => agora - h.t < 1500);
+            ai.recentHits.push({ x, y, t: agora });
+        }
+        if (ai.brain && p !== null) {
+            const br = ai.brain;
+            br.log.push([Math.round(p * 100) / 100, acertou ? 1 : 0, explorar ? 1 : 0]);
+            if (br.log.length > LOG_MAX) br.log.shift();
+            if (explorar) br.explorations++;
+        }
+        if (f) learn(f, acertou ? 1 : 0);
+        updateAIStatus();
+    }
+
+    // Perder vida é visível no placar: se a IA segurou tiros pouco antes, aprende que devia ter atirado.
+    // Só um exemplo por pato (o mais recente; antes eram ~8 por segundo do mesmo pato) e nunca
+    // de pato perto de onde ela acabou de acertar: esse provavelmente era um abatido caindo,
+    // e segurar o tiro nele foi a decisão certa.
+    function learnFromEscapes() {
+        const agora = performance.now();
+        ai.held = ai.held.filter(h => agora - h.t < 2500);
+        if (lives < ai.lastLives && ai.brain) {
+            const porPato = new Map();
+            for (const h of ai.held) porPato.set(h.id, h); // o último de cada rastro fica
+            for (const h of porPato.values()) {
+                if (h.f[5] >= FALLING_NEAR) continue; // atributo "perto do abatido"
+                learn(h.f, OMISSION_LABEL, false);
+            }
+            ai.held = [];
+        }
+        ai.lastLives = lives;
+    }
+
+    // Chamado a cada quadro: manda um print novo quando o modelo estiver livre
+    async function aiTick(now) {
+        if (ai.on && gameState === 'PLAYING') learnFromEscapes();
+        if (!ai.on || ai.status !== 'pronta' || ai.busy || gameState !== 'PLAYING' || !ai.brain) return;
+        if (now - ai.lastSent < AI_INTERVAL) return;
+        if (!ducks.some(d => d.alive) || ammo <= 0) {
+            // rodada acabou: esquece os rastros para não ligar com os patos da próxima
+            ai.boxes = []; ai.tracks = []; ai.aims = []; drawAIBoxes(); return;
+        }
+        ai.busy = true;
+        ai.lastSent = now;
+        ai.sentAt = performance.now();
+        ai.frame++;
+        ai.boxes = [];
+        try {
+            const bitmap = await createImageBitmap(canvas);
+            ai.worker.postMessage({ type: 'predict', image: bitmap, frame: ai.frame }, [bitmap]);
+        } catch (err) {
+            ai.busy = false;
+            console.error('Print do canvas:', err);
+        }
+    }
+
+    // Camada de cima: mira (sempre) e o que a IA viu. Fica fora do print do modelo,
+    // senão o YOLO confunde a própria mira com uma pipa.
+    function drawAIBoxes() {
+        aiCtx.clearRect(0, 0, aiCanvas.width, aiCanvas.height);
+        if (gameState === 'PLAYING') drawCrosshair();
+        // Fora da partida não desenha: respostas do YOLO que chegam depois do fim deixariam caixas na tela
+        if (!ai.on || gameState !== 'PLAYING') return;
+        aiCtx.lineWidth = 2;
+        aiCtx.font = 'bold 13px sans-serif';
+        for (const b of ai.boxes) {
+            const [x1, y1, x2, y2] = b.box;
+            aiCtx.strokeStyle = '#00e676';
+            aiCtx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+            const texto = `${b.label} ${Math.round(b.score)}%`;
+            aiCtx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+            aiCtx.fillRect(x1, y1 - 18, aiCtx.measureText(texto).width + 8, 18);
+            aiCtx.fillStyle = '#00e676';
+            aiCtx.fillText(texto, x1 + 4, y1 - 5);
+        }
+        // Linha do pato visto até o ponto previsto do tiro
+        aiCtx.strokeStyle = '#ffea00';
+        aiCtx.setLineDash([5, 4]);
+        for (const a of ai.aims) {
+            aiCtx.strokeStyle = a.p >= SHOOT_THRESHOLD ? '#ffea00' : '#ff5252';
+            aiCtx.beginPath();
+            aiCtx.moveTo(a.from.x, a.from.y);
+            aiCtx.lineTo(a.x, a.y);
+            aiCtx.stroke();
+        }
+        aiCtx.setLineDash([]);
+    }
+
+    function updateAIStatus() {
+        schedulePanel();
+        if (!ai.on) {
+            aiDisplay.innerHTML = 'IA desligada · tecla <kbd>I</kbd> liga';
+            return;
+        }
+        if (ai.status === 'carregando') { aiDisplay.textContent = 'IA carregando o modelo YOLO...'; return; }
+        if (ai.status === 'erro') { aiDisplay.textContent = `IA parada: ${ai.error}.`; return; }
+        const s = ai.stats;
+        const media = s.frames ? Math.round(s.ms / s.frames) : 0;
+        const pontaria = s.shots ? Math.round((s.hits / s.shots) * 100) : 0;
+        const vendo = ai.top ? ` · vendo: ${ai.top.label} ${ai.top.score}%` : '';
+        const br = ai.brain;
+        const exp = br ? ` · rede neural: ${br.shots} tiros em ${br.games} partidas${br.loss != null ? `, erro ${br.loss.toFixed(2)}` : ''}` : '';
+        const modo = auto.on ? ' · modo automático (<kbd>A</kbd> desliga)' : '';
+        aiDisplay.innerHTML = `IA jogando · ${media} ms por print · tiros ${s.shots} · acertos ${s.hits} (${pontaria}%) · segurou ${s.skipped}${exp}${vendo} · <kbd>I</kbd> desliga${modo}`;
+    }
+
+    function updateLearnInfo() {
+        const el = document.getElementById('learnInfo');
+        if (!el || !ai.brain) return;
+        const br = ai.brain;
+        const taxa = br.shots ? Math.round((br.hits / br.shots) * 100) : 0;
+        el.textContent = br.shots
+            ? `A IA já deu ${br.shots} tiros em ${br.games} partidas (${taxa}% de acerto) e continua aprendendo a cada tiro.`
+            : 'A IA ainda não jogou: vai aprender a cada tiro.';
+        schedulePanel();
+    }
+
+    // ---------- Painel de treino ----------
+    // Mostra em que fase a rede está, a pontaria acumulada e recente, a acurácia da rede,
+    // a curva de pontaria, a curva de erro do treino e as últimas partidas. Tecla T mostra e esconde.
+    const PANEL_KEY = 'tiro-ao-pato-neural.painel';
+    const ROLL_N = 50;     // "últimos 50 tiros"
+    const CURVE_N = 20;    // janela da média móvel da curva de pontaria
+    const CURVE_POINTS = 120;
+    // Fases pelo número de tiros já dados: quanto mais exemplos, mais a rede se apoia no que viu
+    const PHASES = [
+        { to: 30, name: 'Nascendo', desc: 'atira em quase tudo para juntar exemplos' },
+        { to: 150, name: 'Aprendendo o básico', desc: 'começa a separar pato voando de pato caindo' },
+        { to: 500, name: 'Refinando', desc: 'ajusta as combinações de atributos' },
+        { to: Infinity, name: 'Madura', desc: 'cada tiro muda pouco o que ela já sabe' },
+    ];
+    const trainPanel = document.getElementById('trainPanel');
+    const tpTip = document.getElementById('tpTip');
+    const $tp = id => document.getElementById(id);
+    let panelTimer = null;
+
+    function schedulePanel() {
+        if (panelTimer) return;
+        panelTimer = setTimeout(() => { panelTimer = null; renderPanel(); }, 200);
+    }
+
+    function setPanel(visivel) {
+        trainPanel.classList.toggle('hidden', !visivel);
+        try { localStorage.setItem(PANEL_KEY, visivel ? '1' : '0'); } catch (_) { /* sem localStorage */ }
+        if (visivel) renderPanel();
+    }
+
+    const pct = x => (x == null ? '-' : `${Math.round(x * 100)}%`);
+    const media = (lista, campo) => (lista.length ? lista.reduce((s, e) => s + e[campo], 0) / lista.length : null);
+
+    function renderPanel() {
+        if (trainPanel.classList.contains('hidden')) return;
+        const br = ai.brain;
+        if (!br) {
+            $tp('tpPhase').textContent = ai.brainFailed ? 'A rede neural não iniciou' : 'Carregando a rede neural...';
+            return;
+        }
+
+        // Fase
+        const i = PHASES.findIndex(f => br.shots < f.to);
+        const fase = PHASES[i];
+        const inicio = i === 0 ? 0 : PHASES[i - 1].to;
+        $tp('tpPhase').textContent = `Fase ${i + 1} de ${PHASES.length} · ${fase.name}`;
+        const prog = fase.to === Infinity ? 1 : (br.shots - inicio) / (fase.to - inicio);
+        $tp('tpPhaseBar').style.width = `${Math.round(prog * 100)}%`;
+        $tp('tpPhaseBar').parentElement.setAttribute('aria-valuenow', String(Math.round(prog * 100)));
+        $tp('tpPhaseNext').textContent = fase.to === Infinity
+            ? `${fase.desc} (${br.shots} tiros)`
+            : `${fase.desc} · ${fase.to - br.shots === 1 ? 'falta 1 tiro' : `faltam ${fase.to - br.shots} tiros`} para a fase ${i + 2}`;
+
+        // O que está fazendo agora
+        const parada = (performance.now() - br.lastTrain) / 1000;
+        const estado = br.training ? 'treinando agora'
+            : !br.steps ? 'esperando o primeiro tiro'
+            : parada < 3 ? 'treinou há instantes'
+            : parada < 60 ? `sem treinar há ${Math.round(parada)} s`
+            : `sem treinar há ${Math.round(parada / 60)} min`;
+        $tp('tpNow').textContent = `${estado} · ${br.steps} passos de treino · ${br.memory.length} de ${MEMORY_MAX} exemplos na memória`;
+
+        // Pontaria acumulada (todas as partidas)
+        const acum = br.shots ? br.hits / br.shots : null;
+        $tp('tpAcc').textContent = pct(acum);
+        $tp('tpAccSub').textContent = `${br.hits} de ${br.shots} tiros · ${br.games} ${br.games === 1 ? 'partida' : 'partidas'}`;
+
+        // Últimos 50 tiros, comparados com a acumulada
+        const ultimos = br.log.slice(-ROLL_N);
+        const recente = media(ultimos, 1);
+        $tp('tpRoll').textContent = pct(recente);
+        const sub = $tp('tpRollSub');
+        sub.className = 'tp-sub';
+        if (recente == null || acum == null) {
+            sub.textContent = 'sem tiros ainda';
+        } else if (ultimos.length < ROLL_N) {
+            sub.textContent = `só ${ultimos.length} tiros até agora`;
+        } else {
+            const d = Math.round((recente - acum) * 100);
+            sub.textContent = d === 0 ? 'igual à acumulada' : `${d > 0 ? '▲ +' : '▼ '}${d} pontos vs acumulada`;
+            if (d) sub.classList.add(d > 0 ? 'tp-delta-up' : 'tp-delta-down');
+        }
+
+        // Nesta partida
+        const s = ai.stats;
+        $tp('tpGame').textContent = s.shots ? pct(s.hits / s.shots) : '-';
+        $tp('tpGameSub').textContent = ai.on || s.shots
+            ? `${s.hits} de ${s.shots} · segurou ${s.skipped}`
+            : 'a IA não jogou esta partida';
+
+        // Acurácia da rede e calibração (o quanto a chance prevista bate com o resultado)
+        $tp('tpNet').textContent = pct(br.netAcc);
+        const previsto = media(ultimos, 0);
+        $tp('tpNetSub').textContent = br.netAccN
+            ? `prevê certo em ${br.netAccN} tiros da memória` + (previsto != null ? ` · previa ${pct(previsto)} nos últimos ${ultimos.length}` : '')
+            : 'treina a partir do primeiro tiro';
+
+        // Curva de pontaria: média móvel dos últimos 20 tiros, ponto a ponto
+        const base = Math.max(0, br.shots - br.log.length);
+        let pontos = [];
+        let soma = 0;
+        br.log.forEach((e, k) => {
+            soma += e[1];
+            if (k >= CURVE_N) soma -= br.log[k - CURVE_N][1];
+            pontos.push({ x: base + k + 1, v: soma / Math.min(k + 1, CURVE_N) });
+        });
+        if (pontos.length > CURVE_POINTS) {
+            const passo = pontos.length / CURVE_POINTS;
+            const ultimo = pontos[pontos.length - 1];
+            pontos = Array.from({ length: CURVE_POINTS - 1 }, (_, k) => pontos[Math.floor(k * passo)]).concat(ultimo);
+        }
+        drawSpark($tp('tpAccChart'), pontos, { min: 0, max: 1, ref: SHOOT_THRESHOLD, fmt: pct, xname: 'tiro' });
+
+        // Curva de erro do treino
+        const perdas = br.lossHist.map((v, k) => ({ x: br.steps - br.lossHist.length + k + 1, v }));
+        const maxPerda = Math.max(1, ...br.lossHist) * 1.05;
+        drawSpark($tp('tpLossChart'), perdas, { min: 0, max: maxPerda, fmt: v => v.toFixed(2), xname: 'passo' });
+
+        // Últimas partidas (mais recente em cima)
+        $tp('tpHistory').innerHTML = br.history.length
+            ? br.history.slice(-5).reverse().map(h =>
+                `<tr><td>${h.game}</td><td>${h.level}</td><td>${h.kills}</td><td>${h.shots}</td><td>${pct(h.shots ? h.hits / h.shots : null)}</td></tr>`).join('')
+            : '<tr><td colspan="5">nenhuma partida da IA ainda</td></tr>';
+
+        $tp('tpCounts').textContent = `Tiros de exploração: ${br.explorations} · exemplos de "devia ter atirado": ${br.omissions}`;
+    }
+
+    // Linha fina com o último valor rotulado; ao passar o mouse mostra o valor de cada ponto
+    function drawSpark(cv, pts, o) {
+        cv._spark = { pts, o };
+        const cor = getComputedStyle(trainPanel);
+        const tok = nome => cor.getPropertyValue(nome).trim();
+        const dpr = window.devicePixelRatio || 1;
+        const w = cv.clientWidth, h = cv.clientHeight;
+        if (!w || !h) return;
+        if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+            cv.width = Math.round(w * dpr);
+            cv.height = Math.round(h * dpr);
+        }
+        const c = cv.getContext('2d');
+        c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        c.clearRect(0, 0, w, h);
+        c.font = '12px "Segoe UI", Tahoma, sans-serif';
+
+        const padL = 2, padR = 44, padT = 8, padB = 6;
+        const X = k => padL + (pts.length < 2 ? (w - padL - padR) : k * (w - padL - padR) / (pts.length - 1));
+        const Y = v => padT + (1 - (v - o.min) / (o.max - o.min)) * (h - padT - padB);
+        cv._geom = { X, Y };
+
+        // Linha de referência (ex.: 50%) e base, discretas
+        c.lineWidth = 1;
+        if (o.ref != null) {
+            c.strokeStyle = tok('--grid');
+            c.beginPath(); c.moveTo(padL, Y(o.ref) + 0.5); c.lineTo(w - padR, Y(o.ref) + 0.5); c.stroke();
+            c.fillStyle = tok('--text-secondary');
+            c.fillText(o.fmt(o.ref), w - padR + 6, Y(o.ref) + 4);
+        }
+        c.strokeStyle = tok('--axis');
+        c.beginPath(); c.moveTo(padL, Y(o.min) + 0.5); c.lineTo(w - padR, Y(o.min) + 0.5); c.stroke();
+
+        if (!pts.length) {
+            c.fillStyle = tok('--text-secondary');
+            c.fillText('sem dados ainda', padL + 4, h / 2 + 4);
+            cv.setAttribute('aria-label', 'Sem dados ainda');
+            return;
+        }
+
+        c.strokeStyle = tok('--series-1');
+        c.lineWidth = 2;
+        c.lineJoin = 'round';
+        c.lineCap = 'round';
+        c.beginPath();
+        pts.forEach((p, k) => (k ? c.lineTo(X(k), Y(p.v)) : c.moveTo(X(k), Y(p.v))));
+        c.stroke();
+
+        // Hover: linha vertical no ponto
+        const hk = cv._hover;
+        if (hk != null && pts[hk]) {
+            c.strokeStyle = tok('--axis');
+            c.lineWidth = 1;
+            c.beginPath(); c.moveTo(X(hk) + 0.5, padT); c.lineTo(X(hk) + 0.5, h - padB); c.stroke();
+        }
+
+        // Ponto final (ou o do hover) com anel da cor do fundo, e o último valor escrito ao lado
+        const k = hk != null && pts[hk] ? hk : pts.length - 1;
+        c.fillStyle = tok('--surface-1');
+        c.beginPath(); c.arc(X(k), Y(pts[k].v), 6, 0, Math.PI * 2); c.fill();
+        c.fillStyle = tok('--series-1');
+        c.beginPath(); c.arc(X(k), Y(pts[k].v), 4, 0, Math.PI * 2); c.fill();
+        const ultimo = pts[pts.length - 1];
+        c.fillStyle = tok('--text-primary');
+        c.fillText(o.fmt(ultimo.v), w - padR + 6, Math.min(h - 2, Math.max(12, Y(ultimo.v) + 4)));
+        cv.setAttribute('aria-label', `Último valor ${o.fmt(ultimo.v)} no ${o.xname} ${ultimo.x}`);
+    }
+
+    function hookSparkHover(cv) {
+        cv.addEventListener('mousemove', (e) => {
+            const sp = cv._spark;
+            if (!sp || !sp.pts.length || !cv._geom) return;
+            const r = cv.getBoundingClientRect();
+            const mx = e.clientX - r.left;
+            let k = 0, menor = Infinity;
+            sp.pts.forEach((_, j) => { const d = Math.abs(cv._geom.X(j) - mx); if (d < menor) { menor = d; k = j; } });
+            cv._hover = k;
+            drawSpark(cv, sp.pts, sp.o);
+            const p = sp.pts[k];
+            const pr = trainPanel.getBoundingClientRect();
+            tpTip.textContent = `${sp.o.xname} ${p.x}: ${sp.o.fmt(p.v)}`;
+            tpTip.style.left = `${r.left - pr.left + cv._geom.X(k)}px`;
+            tpTip.style.top = `${r.top - pr.top + trainPanel.scrollTop + cv._geom.Y(p.v) - 10}px`;
+            tpTip.classList.remove('hidden');
+        });
+        cv.addEventListener('mouseleave', () => {
+            cv._hover = null;
+            tpTip.classList.add('hidden');
+            if (cv._spark) drawSpark(cv, cv._spark.pts, cv._spark.o);
+        });
+    }
+    hookSparkHover($tp('tpAccChart'));
+    hookSparkHover($tp('tpLossChart'));
+    setInterval(schedulePanel, 1000); // atualiza o "último treino há X s"
+    window.addEventListener('resize', schedulePanel);
+    {
+        let salvo = null;
+        try { salvo = localStorage.getItem(PANEL_KEY); } catch (_) { /* sem localStorage */ }
+        trainPanel.classList.toggle('hidden', salvo ? salvo === '0' : window.innerWidth < 900);
+    }
+    // ========================================================================================
+
+    function drawCrosshair() {
+        aiCtx.strokeStyle = '#d50000';
+        aiCtx.lineWidth = 2;
+        aiCtx.beginPath();
+        aiCtx.arc(mouseX, mouseY, 16, 0, Math.PI * 2);
+        aiCtx.moveTo(mouseX - 24, mouseY); aiCtx.lineTo(mouseX - 8, mouseY);
+        aiCtx.moveTo(mouseX + 8, mouseY); aiCtx.lineTo(mouseX + 24, mouseY);
+        aiCtx.moveTo(mouseX, mouseY - 24); aiCtx.lineTo(mouseX, mouseY - 8);
+        aiCtx.moveTo(mouseX, mouseY + 8); aiCtx.lineTo(mouseX, mouseY + 24);
+        aiCtx.stroke();
+    }
+
+    // Loop Principal
+    function gameLoop(timestamp) {
+        if (gameState !== 'PLAYING') return;
+
+        const dt = Math.max(0, Math.min(timestamp - lastTime, 50)); // nunca negativo nem gigante
+        lastTime = timestamp;
+        const k = dt / (1000 / 60);
+
+        // Limpar tela
+        // Céu degradê
+        const gradient = ctx.createLinearGradient(0, 0, 0, height);
+        gradient.addColorStop(0, '#87CEEB'); // Azul claro
+        gradient.addColorStop(1, '#E0F6FF'); // Azul muito claro
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, width, height);
+
+        // Desenhar Sol
+        ctx.fillStyle = '#FFD700';
+        ctx.beginPath();
+        ctx.arc(width - 100, 100, 40, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Atualizar e desenhar nuvens
+        clouds.forEach(cloud => {
+            cloud.update();
+            cloud.draw();
+        });
+
+        // Rodadas: quando não sobra pato na tela, começa outra
+        ducks = ducks.filter(duck => duck.update(dt, k));
+        if (lives <= 0) {
+            endGame();
+            return;
+        }
+        if (ducks.length === 0) {
+            nextWaveTimer -= dt;
+            if (nextWaveTimer <= 0) {
+                startWave();
+                nextWaveTimer = 900;
+            }
+        }
+        ducks.forEach(duck => duck.draw());
+
+        // Grama na frente dos patos (eles saem dela e caem nela)
+        ctx.fillStyle = '#4CAF50';
+        ctx.fillRect(0, height - GRASS, width, GRASS);
+
+        // Partículas e marcas de tiro
+        particles = particles.filter(p => p.update());
+        particles.forEach(p => p.draw());
+        shots = shots.filter(s => (s.life -= 0.06 * k) > 0);
+        shots.forEach(s => {
+            ctx.strokeStyle = `rgba(255, 235, 59, ${s.life})`;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, 10 + Math.max(0, 1 - s.life) * 25, 0, Math.PI * 2);
+            ctx.stroke();
+        });
+
+        // Clarão do disparo
+        if (flash > 0) {
+            ctx.fillStyle = `rgba(255, 255, 255, ${flash * 0.35})`;
+            ctx.fillRect(0, 0, width, height);
+            flash = Math.max(0, flash - 0.15 * k);
+        }
+
+        drawAIBoxes(); // mira + caixas da IA, na camada de cima
+        aiTick(timestamp);
+        requestAnimationFrame(gameLoop);
+    }
+
+    // Inicialização
+    resize();
+    initClouds();
+    // Desenhar fundo inicial
+    const bgGradient = ctx.createLinearGradient(0, 0, 0, height);
+    bgGradient.addColorStop(0, '#87CEEB');
+    bgGradient.addColorStop(1, '#E0F6FF');
+    ctx.fillStyle = bgGradient;
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#4CAF50';
+    ctx.fillRect(0, height - 50, width, 50);
+
+    // ---------- Modo automático ----------
+    // Ligado, a IA começa uma partida nova sozinha alguns segundos depois do fim da anterior
+    // (e ao abrir a página). Desliga pelo botão, pela tecla A ou ao desligar a IA com I no meio da partida.
+    const AUTO_KEY = 'tiro-ao-pato-neural.auto';
+    const AUTO_DELAY = 3000; // ms de espera antes da próxima partida
+    const auto = { on: false, timer: null, until: 0, aviso: '' };
+
+    function setAuto(on) {
+        auto.on = on;
+        auto.aviso = '';
+        try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch (_) { /* sem localStorage */ }
+        clearAutoTimer();
+        if (on) {
+            if (gameState === 'PLAYING') { if (!ai.on) setAI(true); }
+            else scheduleAutoStart();
+        }
+        updateAutoUI();
+        updateAIStatus();
+    }
+
+    function clearAutoTimer() {
+        if (auto.timer) clearInterval(auto.timer);
+        auto.timer = null;
+    }
+
+    function scheduleAutoStart() {
+        clearAutoTimer();
+        if (!auto.on || gameState === 'PLAYING' || !ai.brain) { updateAutoUI(); return; }
+        // Com a IA quebrada, recomeçar sozinho viraria um loop de partidas perdidas
+        if (ai.brainFailed || ai.status === 'erro') {
+            auto.on = false;
+            auto.aviso = 'Modo automático desligado: a IA está com erro. Recarregue a página.';
+            updateAutoUI();
+            return;
+        }
+        auto.until = performance.now() + AUTO_DELAY;
+        auto.timer = setInterval(() => {
+            if (performance.now() >= auto.until) {
+                clearAutoTimer();
+                if (!auto.on || gameState === 'PLAYING') return;
+                setAI(true);
+                startGame();
+            } else {
+                updateAutoUI();
+            }
+        }, 200);
+        updateAutoUI();
+    }
+
+    function updateAutoUI() {
+        const faltam = Math.max(1, Math.ceil((auto.until - performance.now()) / 1000));
+        const info = auto.aviso
+            || (auto.on && auto.timer ? `A IA começa uma partida nova em ${faltam} s · tecla A desliga`
+            : auto.on ? 'A IA começa sozinha assim que a rede carregar · tecla A desliga'
+            : 'Ligue para a IA jogar uma partida atrás da outra · tecla A');
+        document.querySelectorAll('.auto-btn').forEach(b => {
+            b.textContent = `MODO AUTOMÁTICO: ${auto.on ? 'LIGADO' : 'DESLIGADO'}`;
+            b.classList.toggle('ligado', auto.on);
+            b.setAttribute('aria-pressed', String(auto.on));
+        });
+        document.querySelectorAll('.auto-info').forEach(el => { el.textContent = info; });
+    }
+
+    document.querySelectorAll('.auto-btn').forEach(b => b.addEventListener('click', () => { setAuto(!auto.on); b.blur(); }));
+    try { auto.on = localStorage.getItem(AUTO_KEY) === '1'; } catch (_) { /* sem localStorage */ }
+    updateAutoUI();
+
+    // JOGAR: você vai jogar, então o automático desliga
+    startBtn.addEventListener('click', () => { if (auto.on) setAuto(false); setAI(false); startGame(); });
+    aiBtn.addEventListener('click', () => { setAI(true); startGame(); });
+    restartBtn.addEventListener('click', startGame); // mantém a IA como estava
+    document.querySelectorAll('.reset-learn').forEach(b => b.addEventListener('click', async () => {
+        b.blur();
+        await resetBrain();
+        const texto = b.textContent;
+        b.textContent = 'aprendizado zerado: a IA recomeça do zero';
+        setTimeout(() => { b.textContent = texto; }, 2500);
+    }));
+    loadBrain().then(() => { updateLearnInfo(); scheduleAutoStart(); }).catch((err) => {
+        console.error('Rede neural:', err);
+        ai.brainFailed = true;
+        ai.status = 'erro';
+        ai.error = BRAIN_ERROR;
+        updateAIStatus();
+        const el = document.getElementById('learnInfo');
+        if (el) el.textContent = 'A rede neural não iniciou: confira a internet e recarregue a página.';
+    });
+
+</script>
+
+</body>
+</html>
